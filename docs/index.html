@@ -1,0 +1,770 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>STEP Model Viewer</title>
+    <meta
+      name="description"
+      content="STEP dosyalarindan donusturulmus 3D modelleri tarayicida inceleyin."
+    />
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f3efe6;
+        --panel: rgba(255, 251, 245, 0.82);
+        --panel-strong: #fff8ef;
+        --line: rgba(73, 55, 35, 0.14);
+        --text: #231a12;
+        --muted: #6f6154;
+        --accent: #d26a2e;
+        --accent-strong: #8c3e16;
+        --shadow: 0 24px 70px rgba(52, 34, 17, 0.12);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: "Segoe UI", "Trebuchet MS", sans-serif;
+        color: var(--text);
+        background:
+          radial-gradient(circle at top left, rgba(232, 141, 72, 0.3), transparent 32%),
+          radial-gradient(circle at bottom right, rgba(126, 156, 101, 0.18), transparent 30%),
+          linear-gradient(160deg, #f5f1e8 0%, #ece4d6 100%);
+      }
+
+      .shell {
+        display: grid;
+        grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
+        min-height: 100vh;
+        gap: 24px;
+        padding: 24px;
+      }
+
+      .panel {
+        backdrop-filter: blur(16px);
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 24px;
+        box-shadow: var(--shadow);
+      }
+
+      .sidebar {
+        display: flex;
+        flex-direction: column;
+        padding: 24px;
+        gap: 20px;
+      }
+
+      .eyebrow {
+        margin: 0;
+        color: var(--accent-strong);
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        font-size: 0.78rem;
+        font-weight: 700;
+      }
+
+      h1 {
+        margin: 8px 0 0;
+        font-size: clamp(2rem, 3vw, 3rem);
+        line-height: 0.98;
+      }
+
+      .lead,
+      .status,
+      .meta {
+        margin: 0;
+        color: var(--muted);
+        line-height: 1.5;
+      }
+
+      .model-list {
+        display: grid;
+        gap: 10px;
+      }
+
+      .model-button {
+        border: 1px solid transparent;
+        border-radius: 18px;
+        background: var(--panel-strong);
+        color: inherit;
+        padding: 14px 16px;
+        text-align: left;
+        font: inherit;
+        cursor: pointer;
+        transition:
+          transform 160ms ease,
+          border-color 160ms ease,
+          background 160ms ease,
+          box-shadow 160ms ease;
+      }
+
+      .model-button:hover {
+        transform: translateY(-1px);
+        border-color: rgba(210, 106, 46, 0.24);
+        box-shadow: 0 10px 24px rgba(76, 51, 30, 0.08);
+      }
+
+      .model-button.is-active {
+        border-color: rgba(210, 106, 46, 0.5);
+        background: linear-gradient(180deg, #fff9f0 0%, #fff0df 100%);
+      }
+
+      .model-button small {
+        display: block;
+        margin-top: 4px;
+        color: var(--muted);
+      }
+
+      .viewer-card {
+        position: relative;
+        overflow: hidden;
+        min-height: 72vh;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .toolbar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        padding: 20px 20px 0;
+        z-index: 2;
+      }
+
+      .toolbar h2 {
+        margin: 0;
+        font-size: clamp(1.2rem, 2vw, 1.8rem);
+      }
+
+      .toolbar-actions {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+
+      .action-button {
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: rgba(255, 252, 247, 0.92);
+        color: var(--text);
+        padding: 11px 16px;
+        font: inherit;
+        cursor: pointer;
+      }
+
+      .action-button:hover {
+        border-color: rgba(210, 106, 46, 0.35);
+      }
+
+      .action-button.is-active {
+        background: linear-gradient(180deg, #fff2df 0%, #ffd9b5 100%);
+        border-color: rgba(140, 62, 22, 0.35);
+        color: var(--accent-strong);
+      }
+
+      .viewer-frame {
+        position: relative;
+        flex: 1;
+        min-height: 620px;
+      }
+
+      model-viewer {
+        width: 100%;
+        height: 100%;
+        min-height: 620px;
+        --poster-color: transparent;
+        background:
+          radial-gradient(circle at 20% 20%, rgba(255, 244, 227, 0.9), transparent 20%),
+          linear-gradient(180deg, rgba(255, 255, 255, 0.72), rgba(245, 239, 227, 0.88));
+      }
+
+      .viewer-overlay {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        pointer-events: none;
+        padding: 24px;
+      }
+
+      .viewer-chip {
+        padding: 12px 16px;
+        border-radius: 999px;
+        background: rgba(255, 251, 245, 0.92);
+        border: 1px solid rgba(73, 55, 35, 0.12);
+        color: var(--muted);
+        box-shadow: 0 14px 30px rgba(58, 42, 24, 0.08);
+      }
+
+      .viewer-chip[hidden] {
+        display: none;
+      }
+
+      .measure-line-layer {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+      }
+
+      .measure-line {
+        stroke: rgba(210, 106, 46, 0.9);
+        stroke-width: 2.5;
+        stroke-dasharray: 5 4;
+      }
+
+      .measure-point {
+        width: 16px;
+        height: 16px;
+        border-radius: 999px;
+        border: 2px solid rgba(255, 255, 255, 0.95);
+        box-shadow: 0 8px 18px rgba(61, 35, 13, 0.24);
+        transform: translate3d(-50%, -50%, 0);
+        pointer-events: none;
+      }
+
+      .measure-point[slot="hotspot-measure-start"] {
+        background: #d26a2e;
+      }
+
+      .measure-point[slot="hotspot-measure-end"] {
+        background: #17324a;
+      }
+
+      .measure-point.is-hidden {
+        display: none;
+      }
+
+      .measure-badge {
+        position: absolute;
+        left: 0;
+        top: 0;
+        transform: translate(-50%, -50%);
+        padding: 10px 14px;
+        border-radius: 999px;
+        border: 1px solid rgba(73, 55, 35, 0.12);
+        background: rgba(255, 251, 245, 0.96);
+        color: var(--accent-strong);
+        font-weight: 700;
+        box-shadow: 0 14px 30px rgba(58, 42, 24, 0.12);
+        pointer-events: none;
+        white-space: nowrap;
+      }
+
+      .measure-badge[hidden] {
+        display: none;
+      }
+
+      .measure-card {
+        padding: 16px 18px;
+        border-radius: 20px;
+        background: rgba(255, 248, 239, 0.82);
+        border: 1px solid rgba(73, 55, 35, 0.1);
+      }
+
+      .measure-card p {
+        margin: 0;
+      }
+
+      .measure-card > * + * {
+        margin-top: 8px;
+      }
+
+      .measure-value {
+        font-size: 1.4rem;
+        font-weight: 700;
+        color: var(--accent-strong);
+      }
+
+      .measure-detail {
+        font-size: 0.95rem;
+      }
+
+      .viewer-footer {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 0 20px 20px;
+        color: var(--muted);
+        font-size: 0.95rem;
+      }
+
+      .status[data-tone="error"] {
+        color: #8a241d;
+      }
+
+      @media (max-width: 920px) {
+        .shell {
+          grid-template-columns: 1fr;
+          padding: 16px;
+        }
+
+        .viewer-frame,
+        model-viewer {
+          min-height: 60vh;
+        }
+
+        .toolbar,
+        .viewer-footer {
+          flex-direction: column;
+          align-items: flex-start;
+        }
+      }
+    </style>
+    <script
+      type="module"
+      src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.1.0/model-viewer.min.js"
+    ></script>
+  </head>
+  <body>
+    <div class="shell">
+      <aside class="panel sidebar">
+        <div>
+          <p class="eyebrow">Web 3D Viewer</p>
+          <h1>STEP modellerinizi link ile paylasin.</h1>
+        </div>
+        <p class="lead">
+          Bu sayfa `.stp` dosyalarindan uretilen GLB modellerini tek yerden acar. Linki alan kisi
+          ek uygulama kurmadan modeli tarayicida inceleyebilir.
+        </p>
+        <div id="modelList" class="model-list" aria-label="Model listesi"></div>
+        <section class="measure-card" aria-live="polite">
+          <p class="eyebrow">Olcum</p>
+          <p id="measureState" class="status">Olcum modu kapali.</p>
+          <p id="measureValue" class="measure-value">Olcum yok</p>
+          <p id="measureDetail" class="measure-detail status">
+            Measure acinca modele iki nokta tiklayarak mesafe olcebilirsiniz.
+          </p>
+          <p id="dimensionDetail" class="measure-detail status">Genel boyutlar yukleniyor...</p>
+        </section>
+        <p id="sidebarStatus" class="status">Model listesi yukleniyor...</p>
+      </aside>
+
+      <main class="panel viewer-card">
+        <div class="toolbar">
+          <div>
+            <p class="eyebrow">Aktif model</p>
+            <h2 id="modelTitle">Hazirlaniyor...</h2>
+          </div>
+          <div class="toolbar-actions">
+            <button id="measureToggleButton" class="action-button" type="button" aria-pressed="false">Measure</button>
+            <button id="clearMeasurementButton" class="action-button" type="button">Clear measure</button>
+            <button id="resetViewButton" class="action-button" type="button">Reset view</button>
+            <button id="fullscreenButton" class="action-button" type="button">Fullscreen</button>
+          </div>
+        </div>
+
+        <div id="viewerRoot" class="viewer-frame">
+          <model-viewer
+            id="viewer"
+            alt="Secilen 3D model"
+            camera-controls
+            shadow-intensity="0.9"
+            interaction-prompt="auto"
+            interpolation-decay="140"
+            exposure="1"
+            environment-image="neutral"
+            touch-action="pan-y"
+            camera-orbit="35deg 65deg auto"
+            field-of-view="30deg"
+          >
+            <button slot="hotspot-measure-start" class="measure-point is-hidden" data-position="0 0 0"></button>
+            <button slot="hotspot-measure-end" class="measure-point is-hidden" data-position="0 0 0"></button>
+          </model-viewer>
+          <svg class="measure-line-layer" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <line id="measureLine" class="measure-line" x1="0" y1="0" x2="0" y2="0" hidden></line>
+          </svg>
+          <div id="measureBadge" class="measure-badge" hidden>0 mm</div>
+          <div class="viewer-overlay" aria-live="polite">
+            <div id="loadingChip" class="viewer-chip">Model yukleniyor...</div>
+            <div id="errorChip" class="viewer-chip" hidden>Model yuklenemedi.</div>
+          </div>
+        </div>
+
+        <div class="viewer-footer">
+          <p id="viewerStatus" class="status">
+            Sol listedeki modellerden birini secin veya `?model=` parametresi ile dogrudan acin.
+          </p>
+          <p class="meta">Rotate, zoom ve pan desteklenir.</p>
+        </div>
+      </main>
+    </div>
+
+    <script type="module">
+      const manifestUrl = "./models/manifest.json";
+      const defaultOrbit = "35deg 65deg auto";
+      const defaultTarget = "auto auto auto";
+      const defaultFov = "30deg";
+
+      const viewer = document.querySelector("#viewer");
+      const viewerRoot = document.querySelector("#viewerRoot");
+      const modelList = document.querySelector("#modelList");
+      const modelTitle = document.querySelector("#modelTitle");
+      const sidebarStatus = document.querySelector("#sidebarStatus");
+      const viewerStatus = document.querySelector("#viewerStatus");
+      const measureState = document.querySelector("#measureState");
+      const measureValue = document.querySelector("#measureValue");
+      const measureDetail = document.querySelector("#measureDetail");
+      const dimensionDetail = document.querySelector("#dimensionDetail");
+      const loadingChip = document.querySelector("#loadingChip");
+      const errorChip = document.querySelector("#errorChip");
+      const measureToggleButton = document.querySelector("#measureToggleButton");
+      const clearMeasurementButton = document.querySelector("#clearMeasurementButton");
+      const resetViewButton = document.querySelector("#resetViewButton");
+      const fullscreenButton = document.querySelector("#fullscreenButton");
+      const measureLine = document.querySelector("#measureLine");
+      const measureBadge = document.querySelector("#measureBadge");
+      const startMarker = viewer.querySelector('[slot="hotspot-measure-start"]');
+      const endMarker = viewer.querySelector('[slot="hotspot-measure-end"]');
+
+      let manifest = [];
+      let activeModelId = "";
+      let isMeasureMode = false;
+      let measurement = {
+        start: null,
+        end: null
+      };
+
+      function toPositionString(point) {
+        return `${point.x} ${point.y} ${point.z}`;
+      }
+
+      function toNormalString(normal) {
+        return `${normal.x} ${normal.y} ${normal.z}`;
+      }
+
+      function metersToMillimeters(value) {
+        return value * 1000;
+      }
+
+      function formatMillimeters(value) {
+        return `${value.toFixed(1)} mm`;
+      }
+
+      function setMarkerVisibility(marker, visible) {
+        marker.classList.toggle("is-hidden", !visible);
+      }
+
+      function updateMeasurementDisplay() {
+        const { start, end } = measurement;
+
+        if (!start && !end) {
+          measureValue.textContent = "Olcum yok";
+          measureDetail.textContent = isMeasureMode
+            ? "Birinci noktayi secmek icin modele tiklayin."
+            : "Measure acinca modele iki nokta tiklayarak mesafe olcebilirsiniz.";
+          measureLine.hidden = true;
+          measureBadge.hidden = true;
+          return;
+        }
+
+        if (start && !end) {
+          measureValue.textContent = "1. nokta secildi";
+          measureDetail.textContent = "Ikinci noktayi secmek icin modele tekrar tiklayin.";
+          measureLine.hidden = true;
+          measureBadge.hidden = true;
+          return;
+        }
+
+        const dx = end.position.x - start.position.x;
+        const dy = end.position.y - start.position.y;
+        const dz = end.position.z - start.position.z;
+        const distance = Math.sqrt(dx ** 2 + dy ** 2 + dz ** 2);
+        const distanceMm = metersToMillimeters(distance);
+        const dxMm = metersToMillimeters(Math.abs(dx));
+        const dyMm = metersToMillimeters(Math.abs(dy));
+        const dzMm = metersToMillimeters(Math.abs(dz));
+
+        measureValue.textContent = formatMillimeters(distanceMm);
+        measureDetail.textContent =
+          `dx ${formatMillimeters(dxMm)} | dy ${formatMillimeters(dyMm)} | dz ${formatMillimeters(dzMm)}`;
+        measureBadge.textContent = formatMillimeters(distanceMm);
+      }
+
+      function renderMeasurementOverlay() {
+        if (!measurement.start || !measurement.end) {
+          measureLine.hidden = true;
+          measureBadge.hidden = true;
+          return;
+        }
+
+        const startHotspot = viewer.queryHotspot("hotspot-measure-start");
+        const endHotspot = viewer.queryHotspot("hotspot-measure-end");
+
+        if (
+          !startHotspot ||
+          !endHotspot ||
+          !startHotspot.facingCamera ||
+          !endHotspot.facingCamera
+        ) {
+          measureLine.hidden = true;
+          measureBadge.hidden = true;
+          return;
+        }
+
+        measureLine.hidden = false;
+        measureLine.setAttribute("x1", startHotspot.canvasPosition.x);
+        measureLine.setAttribute("y1", startHotspot.canvasPosition.y);
+        measureLine.setAttribute("x2", endHotspot.canvasPosition.x);
+        measureLine.setAttribute("y2", endHotspot.canvasPosition.y);
+
+        const midX = (startHotspot.canvasPosition.x + endHotspot.canvasPosition.x) / 2;
+        const midY = (startHotspot.canvasPosition.y + endHotspot.canvasPosition.y) / 2;
+
+        measureBadge.hidden = false;
+        measureBadge.style.left = `${midX}px`;
+        measureBadge.style.top = `${midY}px`;
+      }
+
+      function clearMeasurement(keepMode = true) {
+        measurement = { start: null, end: null };
+        setMarkerVisibility(startMarker, false);
+        setMarkerVisibility(endMarker, false);
+        measureLine.hidden = true;
+        measureBadge.hidden = true;
+        if (!keepMode) {
+          isMeasureMode = false;
+        }
+        syncMeasureModeUi();
+        updateMeasurementDisplay();
+      }
+
+      function syncMeasureModeUi() {
+        measureToggleButton.classList.toggle("is-active", isMeasureMode);
+        measureToggleButton.setAttribute("aria-pressed", String(isMeasureMode));
+        measureToggleButton.textContent = isMeasureMode ? "Measuring" : "Measure";
+        measureState.textContent = isMeasureMode
+          ? "Olcum modu acik. Modelle iki nokta secin."
+          : "Olcum modu kapali.";
+      }
+
+      function setMeasureMode(nextState) {
+        isMeasureMode = nextState;
+        if (!isMeasureMode) {
+          measurement = { start: null, end: null };
+          setMarkerVisibility(startMarker, false);
+          setMarkerVisibility(endMarker, false);
+          measureLine.hidden = true;
+          measureBadge.hidden = true;
+        }
+        syncMeasureModeUi();
+        updateMeasurementDisplay();
+      }
+
+      function updateDimensionSummary() {
+        const size = viewer.getDimensions();
+        if (!size) {
+          dimensionDetail.textContent = "Genel boyut bilgisi alinmadi.";
+          return;
+        }
+
+        const x = formatMillimeters(metersToMillimeters(size.x));
+        const y = formatMillimeters(metersToMillimeters(size.y));
+        const z = formatMillimeters(metersToMillimeters(size.z));
+        dimensionDetail.textContent = `Genel boyutlar: X ${x} | Y ${y} | Z ${z}`;
+      }
+
+      function setLoadingState(isLoading, errorMessage = "") {
+        loadingChip.hidden = !isLoading;
+        errorChip.hidden = !errorMessage;
+        if (errorMessage) {
+          errorChip.textContent = errorMessage;
+          viewerStatus.dataset.tone = "error";
+          viewerStatus.textContent = errorMessage;
+        } else {
+          viewerStatus.dataset.tone = "";
+        }
+      }
+
+      function setViewerDefaults() {
+        viewer.cameraOrbit = defaultOrbit;
+        viewer.cameraTarget = defaultTarget;
+        viewer.fieldOfView = defaultFov;
+        viewer.jumpCameraToGoal();
+      }
+
+      function updateActiveButton() {
+        for (const button of modelList.querySelectorAll("button[data-model-id]")) {
+          button.classList.toggle("is-active", button.dataset.modelId === activeModelId);
+        }
+      }
+
+      function updateUrl(modelId) {
+        const url = new URL(window.location.href);
+        url.searchParams.set("model", modelId);
+        window.history.replaceState({}, "", url);
+      }
+
+      async function openModel(model) {
+        activeModelId = model.id;
+        modelTitle.textContent = model.label;
+        setLoadingState(true);
+        errorChip.hidden = true;
+        updateUrl(model.id);
+        updateActiveButton();
+        setViewerDefaults();
+        clearMeasurement(false);
+        viewer.src = model.src;
+      }
+
+      function renderModelList(models) {
+        modelList.replaceChildren();
+        for (const model of models) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "model-button";
+          button.dataset.modelId = model.id;
+          button.innerHTML = `<strong>${model.label}</strong><small>${model.id}</small>`;
+          button.addEventListener("click", () => {
+            void openModel(model);
+          });
+          modelList.append(button);
+        }
+      }
+
+      function resolveInitialModel(models) {
+        const requestedId = new URL(window.location.href).searchParams.get("model");
+        return (
+          models.find((model) => model.id === requestedId) ||
+          models.find((model) => model.default) ||
+          models[0]
+        );
+      }
+
+      async function bootstrap() {
+        try {
+          if (window.location.protocol === "file:") {
+            throw new Error("Bu sayfayi dogrudan dosya olarak acmayin. Terminalde `npm run preview` calistirip `http://localhost:4173` adresini acin.");
+          }
+
+          const response = await fetch(manifestUrl, { cache: "no-store" });
+          if (!response.ok) {
+            throw new Error("manifest.json yuklenemedi.");
+          }
+
+          manifest = await response.json();
+          if (!Array.isArray(manifest) || manifest.length === 0) {
+            throw new Error("Gosterilecek model bulunamadi.");
+          }
+
+          renderModelList(manifest);
+          sidebarStatus.textContent = `${manifest.length} model yayina hazir.`;
+
+          const initialModel = resolveInitialModel(manifest);
+          await openModel(initialModel);
+        } catch (error) {
+          const message = error instanceof Error ? error.message : "Sayfa baslatilamadi.";
+          sidebarStatus.textContent = message;
+          sidebarStatus.dataset.tone = "error";
+          setLoadingState(false, message);
+          modelTitle.textContent = "Yukleme hatasi";
+        }
+      }
+
+      viewer.addEventListener("load", () => {
+        loadingChip.hidden = true;
+        errorChip.hidden = true;
+        viewerStatus.dataset.tone = "";
+        updateDimensionSummary();
+        updateMeasurementDisplay();
+        renderMeasurementOverlay();
+        const model = manifest.find((entry) => entry.id === activeModelId);
+        viewerStatus.textContent = model
+          ? `${model.label} yuklendi. Kamerayi dondurmek, zoom yapmak ve pan icin fare veya dokunmatik kullanin.`
+          : "Model yuklendi.";
+      });
+
+      viewer.addEventListener("error", () => {
+        setLoadingState(false, "Model yuklenemedi. Dosyayi ve deploy yolunu kontrol edin.");
+      });
+
+      resetViewButton.addEventListener("click", () => {
+        setViewerDefaults();
+      });
+
+      clearMeasurementButton.addEventListener("click", () => {
+        clearMeasurement(isMeasureMode);
+      });
+
+      measureToggleButton.addEventListener("click", () => {
+        setMeasureMode(!isMeasureMode);
+      });
+
+      viewer.addEventListener("click", (event) => {
+        if (!isMeasureMode) {
+          return;
+        }
+
+        const hit = viewer.positionAndNormalFromPoint(event.clientX, event.clientY);
+        if (!hit) {
+          measureDetail.textContent = "Tiklama modele denk gelmedi. Yuzeyin uzerinden tekrar deneyin.";
+          return;
+        }
+
+        const nextPoint = {
+          position: hit.position,
+          normal: hit.normal
+        };
+
+        if (!measurement.start || (measurement.start && measurement.end)) {
+          measurement = {
+            start: nextPoint,
+            end: null
+          };
+
+          viewer.updateHotspot({
+            name: "hotspot-measure-start",
+            position: toPositionString(nextPoint.position),
+            normal: toNormalString(nextPoint.normal)
+          });
+
+          setMarkerVisibility(startMarker, true);
+          setMarkerVisibility(endMarker, false);
+        } else {
+          measurement = {
+            start: measurement.start,
+            end: nextPoint
+          };
+
+          viewer.updateHotspot({
+            name: "hotspot-measure-end",
+            position: toPositionString(nextPoint.position),
+            normal: toNormalString(nextPoint.normal)
+          });
+
+          setMarkerVisibility(endMarker, true);
+        }
+
+        updateMeasurementDisplay();
+        renderMeasurementOverlay();
+      });
+
+      viewer.addEventListener("camera-change", () => {
+        renderMeasurementOverlay();
+      });
+
+      window.addEventListener("resize", () => {
+        renderMeasurementOverlay();
+      });
+
+      fullscreenButton.addEventListener("click", async () => {
+        if (document.fullscreenElement === viewerRoot) {
+          await document.exitFullscreen();
+          return;
+        }
+        await viewerRoot.requestFullscreen();
+      });
+
+      syncMeasureModeUi();
+      void bootstrap();
+    </script>
+  </body>
+</html>

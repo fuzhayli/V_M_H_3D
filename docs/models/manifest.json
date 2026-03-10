@@ -1,0 +1,38 @@
+[
+  {
+    "id": "v_m_h_table_assy",
+    "label": "V M H Table ASSY",
+    "src": "./models/v_m_h_table_assy.glb",
+    "default": true
+  },
+  {
+    "id": "squarred_pipe_assy",
+    "label": "Squarred Pipe Assy",
+    "src": "./models/squarred_pipe_assy.glb",
+    "default": false
+  },
+  {
+    "id": "v_m_h_base",
+    "label": "V M H BASE",
+    "src": "./models/v_m_h_base.glb",
+    "default": false
+  },
+  {
+    "id": "v_m_h_grid_bracket",
+    "label": "V M H GRID BRACKET",
+    "src": "./models/v_m_h_grid_bracket.glb",
+    "default": false
+  },
+  {
+    "id": "v_m_h_table_fixer",
+    "label": "V M H TABLE FIXER",
+    "src": "./models/v_m_h_table_fixer.glb",
+    "default": false
+  },
+  {
+    "id": "v_m_h_table_upper_fixer",
+    "label": "V M H TABLE UPPER FIXER",
+    "src": "./models/v_m_h_table_upper_fixer.glb",
+    "default": false
+  }
+]
